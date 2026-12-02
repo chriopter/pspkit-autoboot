@@ -44,4 +44,23 @@ arduino-cli upload -p /dev/ttyACM0 --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc .
 test/cycletest.sh <runs> <dir>   # repeat it
 ```
 
+## Remote PSPLink
+
+The Linux workstation opens an outbound SSH tunnel to a Linux build server and shares the PSPLink USB device and a fixed relay power-cycle command through private sockets. The server automatically reattaches the PSP after a reboot, and `host0:` uses the build directory served by `usbhostfs_pc` on the server. An SSH key supports unattended reconnects; for an interactive session, `./share-psp.sh root@SERVER` also accepts the server’s configured authentication.
+
+```bash
+# Workstation setup (requires bubblewrap, socat, git, autotools, libtool, make, C compiler, libusb headers)
+./remote/install-usb-exporter.sh
+scp remote-psp.sh root@SERVER:/usr/local/bin/   # server needs socat, usbip, usbutils, iproute2 and PSPLink
+systemd-run --user --unit=pspkit-share -p Restart=always -p RestartSec=5 "$PWD/share-psp.sh" root@SERVER
+
+# On the build server
+usbhostfs_pc -n /path/to/builds                # once, if no hostfs service is running
+pspsh -e ver
+remote-psp.sh cycle                            # recover even after a hard freeze
+
+# On the workstation
+systemctl --user stop pspkit-share
+```
+
 Based on [Baryon ESPer](https://github.com/NyxefTheRealOne/Baryon_ESPer) and [BaryonSweeper](https://github.com/khubik2/pysweeper). GPL-3.0.
